@@ -123,6 +123,7 @@ class QualificationTests(unittest.TestCase):
             "thsottiaux": [page([post(103)])], "_mohansolo": [page([post(193)])],
         }}, root=root)
         self.assertEqual(len(mail), 1)
+        self.assertEqual(mail[0]["From"].addresses[0].display_name, "AI Monitor")
         self.assertEqual(mail[0]["Subject"], "[AI X Monitor] 2 条新内容")
         for kind in ("plain", "html"):
             body = self.text(mail[0], kind)
