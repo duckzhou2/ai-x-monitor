@@ -481,7 +481,7 @@ class SMTPEmailClient:
         idempotency_key: str,
     ) -> None:
         message = EmailMessage()
-        message["From"] = formataddr(("Tibo Monitor", self._username))
+        message["From"] = formataddr(("AI Monitor", self._username))
         message["To"] = ", ".join(self._to_emails)
         message["Subject"] = subject
         message["Date"] = formatdate(usegmt=True)
