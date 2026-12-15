@@ -1,12 +1,12 @@
 {
   "initialized": true,
-  "last_seen_id": "2131858253449744552",
-  "last_checked_at": "2026-12-12T21:08:07.703572+00:00",
+  "last_seen_id": "2132596901283504283",
+  "last_checked_at": "2026-12-15T00:38:07.162617+00:00",
   "accounts": {
     "_mohansolo": {
       "initialized": true,
-      "last_seen_id": "2131586018331816098",
-      "last_checked_at": "2026-12-12T03:08:07.674822+00:00"
+      "last_seen_id": "2132534301069856828",
+      "last_checked_at": "2026-12-15T00:38:07.162617+00:00"
     }
   }
 }
