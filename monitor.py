@@ -692,7 +692,13 @@ def validate_account_state(state: Any, *, additional: bool = False) -> dict[str,
 def validate_state(state: Any) -> dict[str, Any]:
     if not isinstance(state, dict):
         raise MonitorError("STATE_INVALID_STRUCTURE")
-    validated = validate_account_state({key: value for key, value in state.items() if key != "accounts"})
+    validated = validate_account_state({
+        key: value for key, value in state.items() if key not in {"accounts", "billing_alert_sent"}
+    })
+    if "billing_alert_sent" in state:
+        if type(state["billing_alert_sent"]) is not bool:
+            raise MonitorError("STATE_INVALID_TYPES")
+        validated["billing_alert_sent"] = state["billing_alert_sent"]
     if "accounts" in state:
         accounts = state["accounts"]
         if not isinstance(accounts, dict) or any(
@@ -1012,7 +1018,7 @@ def run_monitor(
     state_path: Path,
     translator: Any | None = None,
     report: RunReport | None = None,
-    *, initialize: bool = False,
+    *, initialize: bool = False, billing_client: Any | None = None,
 ) -> int:
     report = report or RunReport()
     state = load_state(state_path, allow_missing=initialize)
@@ -1110,6 +1116,31 @@ def run_monitor(
 
     for name, value in fetch_counts.items():
         setattr(report, name, value)
+    if (
+        billing_client is not None
+        and not state.get("billing_alert_sent")
+        and any(exc.code == "HTTP_402" for exc in failures)
+    ):
+        console_url = "https://console.x.com/"
+        notice = "X API 返回 HTTP 402，监控读取受影响。请到 X Developer Console 检查余额或账单。"
+        try:
+            billing_client.send(
+                subject=f"[{BRAND}] X API 余额或账单提醒",
+                text=f"{notice}\n{console_url}",
+                html_body=f'<p>{notice}</p><p><a href="{console_url}">打开 X Developer Console</a></p>',
+                idempotency_key=f"ai-x-billing-{time.time_ns()}",
+            )
+        except MonitorError as exc:
+            print(f"BILLING_ALERT: {exc.code}", file=sys.stderr)
+        else:
+            state = {**state, "billing_alert_sent": True}
+            # Persist only the alert here. Post cursors still depend on digest delivery.
+            save_state(state_path, state)
+            candidate["billing_alert_sent"] = True
+            report.state_written = True
+            print("BILLING_ALERT: SENT")
+    if not failures:
+        candidate.pop("billing_alert_sent", None)
     if len(failures) == len(config.accounts):
         raise failures[0]
 
@@ -1313,13 +1344,20 @@ def main() -> int:
                 account=account,
             )
             return 0
-        run_monitor(config, x_client, email_client, args.state, translator, report, initialize=args.initialize)
+        billing_client = SMTPEmailClient(
+            config.smtp_host, config.smtp_port, config.smtp_username,
+            config.smtp_app_password, config.alert_emails[:1],
+        )
+        run_monitor(
+            config, x_client, email_client, args.state, translator, report,
+            initialize=args.initialize, billing_client=billing_client,
+        )
         return 2 if report.status == "PARTIAL_FAILURE" else 0
     except Exception as exc:
         report.status = "FAILED"
         report.failure_type = exc.code if isinstance(exc, MonitorError) else type(exc).__name__
         print(f"Monitor failed: {report.failure_type}", file=sys.stderr)
-        return 1
+        return 2 if report.state_written else 1
     finally:
         report.publish()
 

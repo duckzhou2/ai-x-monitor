@@ -34,6 +34,8 @@ def http(request, timeout):
         query = calls[-1]["query"]
         assert request.get_header("Authorization") == "Bearer fixture-x"
         index = int(query.get("next_token", ["0"])[0])
+        if scenario.get("billing_blocked"):
+            raise urllib.error.HTTPError(request.full_url, 402, "fixture-private", {}, io.BytesIO(b"fixture-private"))
         if "account_pages" in scenario:
             handle = query["query"][0].split()[0].removeprefix("from:")
             pages = scenario["account_pages"][handle]
