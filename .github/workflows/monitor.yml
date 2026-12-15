@@ -79,7 +79,7 @@ jobs:
               code=0
               python -B monitor.py || code=$?
               if [[ "$code" == 2 ]]; then
-                echo "partial_failure=true" >> "$GITHUB_OUTPUT"
+                echo "monitor_failure=true" >> "$GITHUB_OUTPUT"
               else
                 exit "$code"
               fi
@@ -95,10 +95,10 @@ jobs:
         if: success()
         run: python -B persist_state.py persist
 
-      - name: Report partial account failure
-        if: steps.monitor.outputs.partial_failure == 'true'
+      - name: Report monitor failure after persistence
+        if: steps.monitor.outputs.monitor_failure == 'true'
         run: |
-          echo 'At least one account failed. Healthy account state was processed by the persistence step.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Monitoring reported a failure. The persistence step processed any safe state changes.' >> "$GITHUB_STEP_SUMMARY"
           exit 1
 
       - name: Report unsuccessful run

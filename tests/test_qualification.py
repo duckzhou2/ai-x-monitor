@@ -137,6 +137,32 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(self.fixture.remote_state()["last_seen_id"], "103")
         self.assertEqual(self.fixture.remote_state()["accounts"]["_mohansolo"]["last_seen_id"], "193")
 
+    def test_billing_alert_persists_across_failed_runs_and_rearms_after_recovery(self):
+        self.enable_multi_account()
+        blocked = {"billing_blocked": True}
+        _, report, mail = self.run_cli({**blocked, "partial_refusal": True}, expected=1)
+        self.assertEqual(report["failure_type"], "HTTP_402")
+        self.assertNotIn("billing_alert_sent", self.state())
+
+        _, report, mail = self.run_cli(blocked, expected=2)
+        self.assertEqual((report["status"], report["failure_type"]), ("FAILED", "HTTP_402"))
+        self.assertEqual(self.state(), {**self.initial, "billing_alert_sent": True})
+        self.assertEqual(len(mail), 1)
+        self.assertEqual(str(mail[0]["To"]), "owner@example.invalid")
+        self.assertIn("HTTP 402", self.text(mail[0]))
+        self.run_cli({}, "persist", phase="persist")
+
+        root = self.fresh_runner("still-blocked")
+        self.assertEqual(self.run_cli(blocked, root=root, expected=1)[2], [])
+        self.run_cli({"account_pages": {
+            "thsottiaux": [page()], "_mohansolo": [page()],
+        }}, root=root)
+        self.run_cli({}, "persist", phase="persist", root=root)
+        self.assertNotIn("billing_alert_sent", self.fixture.remote_state())
+
+        root = self.fresh_runner("new-billing-outage")
+        self.assertEqual(len(self.run_cli(blocked, root=root, expected=2)[2]), 1)
+
     def test_multi_account_partial_failure_persists_healthy_progress_and_recovers(self):
         self.enable_multi_account()
         self.run_cli({"account_pages": {"thsottiaux": [page()], "_mohansolo": [page([post(191)])]}})
