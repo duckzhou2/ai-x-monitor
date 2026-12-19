@@ -11,7 +11,7 @@ AI X Monitor 监控以下两个 X 账号。原创、回复和引用帖会进入�
 
 ## 调度与当前边界
 
-**当前生产为双调度**：Cloudflare Workers Cron 每半小时触发 GitHub `workflow_dispatch`（`monitor` 模式）；GitHub 原生 `schedule` 同时保留作为冗余。两边均配置 `7,37 * * * *`（UTC）。X 查询、翻译、邮件和游标更新仍只在 GitHub Actions 中执行。
+**当前生产为双调度**：Cloudflare Workers Cron 每 5 分钟触发 GitHub `workflow_dispatch`（`monitor` 模式）；GitHub 原生 `schedule` 同时保留作为冗余。两边均配置 `*/5 * * * *`（UTC）。X 查询、翻译、邮件和游标更新仍只在 GitHub Actions 中执行。2026-12-20 起轮询由每 30 分钟调整为每 5 分钟以缩短通知延迟；X API 按返回资源计费，`since_id` 无新帖时返回 0 个资源、不计费，调频只增加 Actions 运行次数（public 仓库 Actions 分钟免费）。
 
 R0 的 2026-10-10—24 统计窗口里，GitHub 原生 Cron 理论 672 次、实际 75 次，中位间隔约 4 小时 33 分钟，因此引入 Cloudflare。2026-10-25 的 R3 并行试运行约 19 小时，外部 Dispatch 记录 38 次成功、1 次取消，间隔中位数 30 分钟，最大约 30 分 01 秒。用户已批准按实际观察提前收口，**不宣称完成原计划的 48 小时验证**。一次取消的具体原因未确认，但未发现由此造成的游标回退或通知中断。当前双 Cron 是刻意保留的正式运行配置。
 
@@ -95,9 +95,9 @@ Gmail/Googlemail、QQ 自动选择 SSL SMTP 主机，默认端口 465。其他�
 
 ## 请求量与服务成本
 
-每轮基础 Recent Search 请求从 1 次增至 2 次，分页与临时错误重试另计。Cloudflare 目标为每天 48 轮，即每天 96 次基础请求，加上 GitHub 原生实际执行的轮数乘以 2。两条调度频率与 Actions job 数量保持原配置，Runner 时长增加一次查询及有新帖时的翻译时间。
+每轮基础 Recent Search 请求 2 次（每个账号 1 次），分页与临时错误重试另计。Cloudflare 目标为每天 288 轮（每 5 分钟），即每天 576 次基础请求，加上 GitHub 原生实际执行的轮数乘以 2。无新帖时搜索返回 0 个资源、不计费；提高频率只增加 Actions 运行次数，不增加 X 费用。
 
-X 按返回资源计费。按公开费率，普通帖子读取为 $0.005/项、用户读取为 $0.010/项，UTC 日内重复资源通常只计一次。Varun 首次查询最多 10 条且省略扩展，按普通帖子费率至多 $0.05。日常新增费用随实际新帖、上下文和返回用户数变化。DeepSeek 只处理有新帖时需要翻译的正文和上下文，计费随 Token 数变化。参见 [X API 定价](https://docs.x.com/x-api/getting-started/pricing) 和 [DeepSeek 模型定价](https://api-docs.deepseek.com/quick_start/pricing/)。
+X 按返回资源计费。按公开费率，普通帖子读取为 $0.005/项、用户读取为 $0.010/项，UTC 日内重复资源通常只计一次。2026-12-20 起 `expansions` 仅保留 `in_reply_to_user_id,referenced_tweets.id`、`user.fields=username`：主帖作者和被引用帖作者的用户对象从未参与邮件渲染，不再请求，以降低用户读取费用；邮件仍通过被回复用户对象显示“回复对象：@username”。Varun 首次查询最多 10 条且省略扩展，按普通帖子费率至多 $0.05。日常新增费用随实际新帖、上下文和返回用户数变化。DeepSeek 只处理有新帖时需要翻译的正文和上下文，计费随 Token 数变化。参见 [X API 定价](https://docs.x.com/x-api/getting-started/pricing) 和 [DeepSeek 模型定价](https://api-docs.deepseek.com/quick_start/pricing/)。
 
 ## 离线测试和 CI
 

@@ -2,7 +2,7 @@
 
 唯一用途：Cloudflare Workers Cron Trigger → GitHub Workflow Dispatch → main 的既有 monitor 模式。Worker 不读取 X/DeepSeek/SMTP 凭据，不执行监控或保存游标，也没有公开 HTTP 触发入口。
 
-正式 Worker 为 `ai-x-monitor-scheduler`，沿用现有 Worker 资源。它以 GitHub 仓库 ID `1310209577` 调用 `monitor.yml`，更名时无需跟随重定向。Cloudflare 和 GitHub 原生 Cron 均为 `7,37 * * * *`（UTC）。仓库 `wrangler.toml` 的 `crons=[]`、`ENABLED=false` 是停用安全模板。
+正式 Worker 为 `ai-x-monitor-scheduler`，沿用现有 Worker 资源。它以 GitHub 仓库 ID `1310209577` 调用 `monitor.yml`，更名时无需跟随重定向。Cloudflare 和 GitHub 原生 Cron 均为 `*/5 * * * *`（UTC）；2026-12-20 起由 `7,37 * * * *` 调整为每 5 分钟，以缩短新帖通知延迟。仓库 `wrangler.toml` 的 `crons=[]`、`ENABLED=false` 是停用安全模板。
 
 Worker 请求上限 10 秒，接受 GitHub 200/204，其他状态或网络异常明确失败；POST 不自动重试，避免接受后丢失响应引起即时重复。HTTP 接受不证明 GitHub Job 成功或邮件送达。
 
@@ -26,7 +26,7 @@ R3 的本机部署配置及运行证据保留在 `.git/`。当前部署使用 `.
 
 ## 运行观察与已知限制
 
-按 Cloudflare 官方 [Limits](https://developers.cloudflare.com/workers/platform/limits/) 和 [Pricing](https://developers.cloudflare.com/workers/platform/pricing/)，每半小时约 48 次调用属于较小规模，仍应在实际账户核实 CPU 与免费配额。
+按 Cloudflare 官方 [Limits](https://developers.cloudflare.com/workers/platform/limits/) 和 [Pricing](https://developers.cloudflare.com/workers/platform/pricing/)，每 5 分钟约 288 次调用/天仍远低于 Workers 免费配额（Cron 触发器最低粒度为 1 分钟），仍应在实际账户核实 CPU 与免费配额。
 
 R3 修复后在 **2026-10-25** 累计约 19 小时的试运行中，报告了 39 次外部 Dispatch：**38 次成功、1 次取消**，相邻创建间隔中位数约 30 分钟，最大约 30 分 01 秒。真实生产已验证新帖翻译、SMTP 接受及 state 持久化；另有一次部分翻译失败（4 项中 2 项回退英文）和一次原因未完全明确的取消。少量 Cloudflare 日志采集缺口不能直接视作业务故障。
 

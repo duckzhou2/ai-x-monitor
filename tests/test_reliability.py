@@ -147,9 +147,15 @@ class XTests(OfflineTests):
             self.fetch(page([101], errors=[error]))
 
     def test_identified_unavailable_user_expansion_is_nonfatal(self):
-        response = page([101]); response["data"][0]["author_id"] = "9"
+        response = page([101]); response["data"][0]["in_reply_to_user_id"] = "9"
         response["errors"] = [{"type": "resource-not-found", "resource_type": "user", "resource_id": "9"}]
         self.assertEqual(len(self.fetch(response)[0]["data"]), 1)
+
+    def test_user_expansions_cover_only_reply_targets(self):
+        _, request = self.fetch(page([101]))
+        url = request.call_args.args[0]
+        self.assertIn("expansions=in_reply_to_user_id%2Creferenced_tweets.id&user.fields=username", url)
+        self.assertNotIn("referenced_tweets.id.author_id", url)
 
 
 class RequestTests(OfflineTests):

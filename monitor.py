@@ -305,11 +305,8 @@ class XClient:
                     "author_id,conversation_id,created_at,in_reply_to_user_id,"
                     "note_tweet,referenced_tweets"
                 ),
-                "expansions": (
-                    "author_id,in_reply_to_user_id,referenced_tweets.id,"
-                    "referenced_tweets.id.author_id"
-                ),
-                "user.fields": "id,name,username",
+                "expansions": "in_reply_to_user_id,referenced_tweets.id",
+                "user.fields": "username",
             }
             if since_id:
                 params["since_id"] = since_id
@@ -432,8 +429,7 @@ def validate_x_page(page: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         ref["id"] for post in data for ref in post.get("referenced_tweets", [])
         if ref["type"] in {"replied_to", "quoted"}
     }
-    user_ids = {post.get("author_id") for post in data + includes.get("tweets", [])}
-    user_ids.update(post.get("in_reply_to_user_id") for post in data)
+    user_ids = {post.get("in_reply_to_user_id") for post in data if post.get("in_reply_to_user_id")}
     errors = page.get("errors", [])
     if not isinstance(errors, list):
         raise MonitorError("X_INVALID_ERRORS")
@@ -1036,13 +1032,13 @@ def run_monitor(
             subject=f"[{BRAND}] @{username} 监控已启用",
             text=(
                 f"已开始监控 @{username} 的原创帖、回复和引用帖。\n"
-                "计划每 30 分钟检查；实际执行可能延迟。\n"
+                "计划每 5 分钟检查；实际执行可能延迟。\n"
                 "首次运行只建立基线，不发送历史帖子。"
             ),
             html_body=(
                 f"<p>已开始监控 <strong>@{username}</strong>"
                 " 的原创帖、回复和引用帖。</p>"
-                "<p>计划每 30 分钟检查，实际可能延迟。首次运行只建立基线，不发送历史帖子。</p>"
+                "<p>计划每 5 分钟检查，实际可能延迟。首次运行只建立基线，不发送历史帖子。</p>"
             ),
             idempotency_key=report.batch_id,
         )
